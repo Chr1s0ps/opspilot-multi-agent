@@ -79,7 +79,7 @@ opspilot-multi-agent/
 Prerequisites: Docker with Compose v2.
 
 ```bash
-git clone https://github.com/Chr1s0ps/opspilot-multi-agent.git
+git clone https://github.com/ChrisAndPriyal/opspilot-multi-agent.git
 cd opspilot-multi-agent
 cp .env.example .env        # optional: paste Google AI Studio key as LLM_API_KEY here, only here
 docker compose up --build
