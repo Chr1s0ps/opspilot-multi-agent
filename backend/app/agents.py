@@ -96,10 +96,16 @@ _SQL_HINTS = (
 )
 
 
-def heuristic_route(query: str) -> str:
+def _route_hints(query: str) -> tuple[bool, bool]:
     text = query.lower()
-    wants_rag = any(hint in text for hint in _RAG_HINTS)
-    wants_sql = any(hint in text for hint in _SQL_HINTS)
+    return (
+        any(hint in text for hint in _SQL_HINTS),
+        any(hint in text for hint in _RAG_HINTS),
+    )
+
+
+def heuristic_route(query: str) -> str:
+    wants_sql, wants_rag = _route_hints(query)
     # Questions naming live data plus a rule ("open SEV-2s and the escalation
     # policy") need both agents; pure "what is the SLA policy" stays RAG.
     if wants_rag and wants_sql:
@@ -112,6 +118,13 @@ def heuristic_route(query: str) -> str:
 def router_node(state: OpsState) -> OpsState:
     query = state["query"]
     route = heuristic_route(query)
+    wants_sql, wants_rag = _route_hints(query)
+    # Clear live-data-only or document-only questions keep the deterministic
+    # route. The LLM is only a tie-breaker when neither hint set matches;
+    # otherwise it can turn a pure SQL sample into an unnecessary both route.
+    if wants_sql or wants_rag:
+        logger.info("Routed %r -> %s", query[:80], route)
+        return {"route": route}
     llm_route = _llm_chat(
         "Classify an operations question. Reply with exactly one word: "
         "sql (needs live database rows), rag (needs policy/runbook documents), "
@@ -308,9 +321,27 @@ def _llm_sql(query: str, error: Optional[str] = None, previous: Optional[str] = 
     )
 
 
+def _known_pattern_sql(query: str) -> Optional[str]:
+    """Rich deterministic SQL for the demo's known incident patterns."""
+    text = query.lower()
+    degraded_pattern = (
+        "degraded" in text
+        and "incident" in text
+        and ("sla" in text or "resolution target" in text)
+    )
+    unresolved_pattern = (
+        "incident" in text
+        and "deployment" in text
+        and any(word in text for word in ("unresolved", "open", "active"))
+    )
+    if degraded_pattern or unresolved_pattern:
+        return deterministic_sql(query)
+    return None
+
+
 def sql_node(state: OpsState) -> OpsState:
     query = state["query"]
-    candidate = _llm_sql(query) or deterministic_sql(query)
+    candidate = _known_pattern_sql(query) or _llm_sql(query) or deterministic_sql(query)
     last_error: Optional[str] = None
 
     for attempt in range(MAX_SQL_RETRIES + 1):
@@ -395,8 +426,12 @@ def synthesizer_node(state: OpsState) -> OpsState:
     fallback_answer = "\n\n".join(facts)
     llm_answer = _llm_chat(
         "You are OpsPilot, an operations assistant. Answer using only the "
-        "facts provided. Keep it concise, name services/severities exactly, "
-        "and never invent numbers. Plain text, short bullet lists allowed.",
+        "facts provided. Database rows are matching records for the question: "
+        "if rows are present, never say there is no mention of the requested "
+        "incidents/services. State each matching service with its severity, "
+        "incident status/title and latest deployment status when present. "
+        "Keep it concise, name services/severities exactly, and never invent "
+        "numbers. Plain text, short bullet lists allowed.",
         f"Question: {state['query']}\n\nFacts:\n{fallback_answer}",
     )
     return {"answer": llm_answer or fallback_answer}
