@@ -33,8 +33,9 @@ Tables (read-only):
 - incidents(id, service_id -> services.id, severity ['SEV-1'|'SEV-2'|'SEV-3'], title, status ['investigating'|'identified'|'monitoring'|'resolved'], started_at, resolved_at, summary)
 - sla_targets(id, service_id -> services.id, tier, availability_target, response_minutes, resolution_minutes)
 - deployments(id, service_id -> services.id, version, status ['success'|'failed'|'rolled_back'|'in_progress'], deployed_at, deployed_by, notes)
-Known services: checkout-api, auth-service, billing-api (tier-1);
-search-index, notifications-worker (tier-2).
+Known services: payment-gateway-api, ledger-settlement-engine,
+fraud-scoring-worker (tier-1); kyc-verification-service,
+notification-dispatcher (tier-2). NovaPay Core Platform simulated data.
 """.strip()
 
 
@@ -162,8 +163,9 @@ def validate_sql(sql: str) -> str:
 
 
 _SERVICES = (
-    "checkout-api", "auth-service", "billing-api",
-    "search-index", "notifications-worker",
+    "payment-gateway-api", "ledger-settlement-engine",
+    "kyc-verification-service", "notification-dispatcher",
+    "fraud-scoring-worker",
 )
 
 
@@ -176,6 +178,58 @@ def deterministic_sql(query: str) -> str:
     )
     service_filter = f" AND s.name = '{service}'" if service else ""
 
+    if (
+        "degraded" in text
+        and "incident" in text
+        and ("sla" in text or "resolution target" in text)
+    ):
+        return (
+            "SELECT s.name AS service, s.status AS service_status, "
+            "i.severity, i.title, i.status AS incident_status, i.summary, "
+            "t.availability_target, t.response_minutes, "
+            "t.resolution_minutes, d.version AS latest_deployment_version, "
+            "d.status AS latest_deployment_status, d.notes AS deployment_notes "
+            "FROM services s "
+            "JOIN incidents i ON i.service_id = s.id "
+            "JOIN sla_targets t ON t.service_id = s.id "
+            "LEFT JOIN LATERAL ("
+            "SELECT version, status, notes FROM deployments "
+            "WHERE service_id = s.id ORDER BY deployed_at DESC LIMIT 1"
+            ") d ON true "
+            "WHERE s.status = 'degraded' AND i.status <> 'resolved' "
+            "ORDER BY i.started_at DESC LIMIT 20"
+        )
+    if (
+        "incident" in text
+        and "deployment" in text
+        and ("unresolved" in text or "open" in text or "active" in text)
+    ):
+        tier_filter = ""
+        if "tier-1" in text or "tier 1" in text:
+            tier_filter = " AND s.tier = 'tier-1'"
+        elif "tier-2" in text or "tier 2" in text:
+            tier_filter = " AND s.tier = 'tier-2'"
+        severity_filter = ""
+        if "sev-1" in text and "sev-2" in text:
+            severity_filter = " AND i.severity IN ('SEV-1', 'SEV-2')"
+        elif severity:
+            severity_filter = f" AND i.severity = '{severity.upper()}'"
+        return (
+            "SELECT s.name AS service, s.tier, s.status AS service_status, "
+            "i.severity, i.title, i.status AS incident_status, i.started_at, "
+            "i.summary, d.version AS latest_deployment_version, "
+            "d.status AS latest_deployment_status, d.deployed_at, "
+            "d.deployed_by, d.notes AS deployment_notes "
+            "FROM incidents i "
+            "JOIN services s ON s.id = i.service_id "
+            "LEFT JOIN LATERAL ("
+            "SELECT version, status, deployed_at, deployed_by, notes "
+            "FROM deployments WHERE service_id = s.id "
+            "ORDER BY deployed_at DESC LIMIT 1"
+            ") d ON true "
+            f"WHERE i.status <> 'resolved'{tier_filter}{severity_filter}"
+            f"{service_filter} ORDER BY i.started_at DESC LIMIT 20"
+        )
     if "rolled back" in text or "rollback" in text and "deployment" in text:
         return (
             "SELECT s.name AS service, d.version, d.status, d.deployed_at, "

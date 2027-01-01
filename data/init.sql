@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS services (
     name       TEXT NOT NULL UNIQUE,
     tier       TEXT NOT NULL CHECK (tier IN ('tier-1', 'tier-2')),
     owner      TEXT NOT NULL,
-    region     TEXT NOT NULL DEFAULT 'ap-mumbai-1',
+    region     TEXT NOT NULL DEFAULT 'ap-south-1',
     status     TEXT NOT NULL DEFAULT 'healthy'
                CHECK (status IN ('healthy', 'degraded', 'down', 'maintenance')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -69,46 +69,49 @@ CREATE INDEX IF NOT EXISTS documents_embedding_idx
     ON documents USING hnsw (embedding vector_cosine_ops);
 
 -- ---------------------------------------------------------------------------
--- Seed data. SLA numbers here are the source of truth and are mirrored
--- verbatim in docs/sla-escalation-policy.md:
---   tier-1: 99.95% availability, 15-minute first response, 240-minute (4h) resolution
---   tier-2: 99.90% availability, 60-minute first response, 480-minute (8h) resolution
+-- Seed data: NovaPay Core Platform (FinTech & Digital Payments
+-- Infrastructure), simulated demo data. SLA numbers here are the source of
+-- truth and are mirrored verbatim in docs/sla-escalation-policy.md.
 -- ---------------------------------------------------------------------------
 
 INSERT INTO services (name, tier, owner, region, status) VALUES
-    ('checkout-api',        'tier-1', 'payments-team',  'ap-mumbai-1', 'degraded'),
-    ('auth-service',        'tier-1', 'identity-team',  'ap-mumbai-1', 'healthy'),
-    ('billing-api',         'tier-1', 'payments-team',  'ap-mumbai-1', 'healthy'),
-    ('search-index',        'tier-2', 'discovery-team', 'ap-mumbai-1', 'healthy'),
-    ('notifications-worker','tier-2', 'platform-team',  'ap-mumbai-1', 'healthy')
+    ('payment-gateway-api',     'tier-1', 'Payments Core Team',    'ap-south-1',   'healthy'),
+    ('ledger-settlement-engine','tier-1', 'Core Banking Squad',    'ap-south-1',   'degraded'),
+    ('kyc-verification-service','tier-2', 'Identity & Compliance', 'ap-south-1',   'healthy'),
+    ('notification-dispatcher', 'tier-2', 'Platform Growth',       'ap-south-1',   'maintenance'),
+    ('fraud-scoring-worker',    'tier-1', 'Risk Intelligence',     'us-east-1',    'healthy')
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO sla_targets (service_id, tier, availability_target, response_minutes, resolution_minutes)
-SELECT id, tier,
-       CASE tier WHEN 'tier-1' THEN 99.95 ELSE 99.90 END,
-       CASE tier WHEN 'tier-1' THEN 15    ELSE 60    END,
-       CASE tier WHEN 'tier-1' THEN 240   ELSE 480   END
-FROM services
+SELECT s.id, v.tier, v.availability_target, v.response_minutes, v.resolution_minutes
+FROM (VALUES
+    ('payment-gateway-api',     'tier-1', 99.99, 5,   60),
+    ('ledger-settlement-engine','tier-1', 99.95, 15,  240),
+    ('kyc-verification-service','tier-2', 99.90, 60,  480),
+    ('notification-dispatcher', 'tier-2', 99.50, 120, 720),
+    ('fraud-scoring-worker',    'tier-1', 99.95, 10,  120)
+) AS v (service_name, tier, availability_target, response_minutes, resolution_minutes)
+JOIN services s ON s.name = v.service_name
 ON CONFLICT (service_id) DO NOTHING;
 
 INSERT INTO incidents (service_id, severity, title, status, started_at, resolved_at, summary)
 SELECT s.id, v.severity, v.title, v.status, v.started_at, v.resolved_at, v.summary
 FROM (VALUES
-    ('checkout-api', 'SEV-1', 'Checkout payment timeouts above 30%',
-     'resolved', now() - interval '9 days', now() - interval '9 days' + interval '96 minutes',
-     'Payment gateway connection pool exhausted after deploy v2.4.2; rolled back and pool limits raised.'),
-    ('checkout-api', 'SEV-2', 'Elevated checkout 5xx rate (4.1%)',
-     'investigating', now() - interval '3 hours', NULL,
-     'Intermittent upstream resets from the payment gateway; error budget burn is being watched.'),
-    ('auth-service', 'SEV-2', 'Token refresh latency p95 above 2s',
-     'resolved', now() - interval '5 days', now() - interval '5 days' + interval '3 hours',
-     'Redis cache stampede after key expiry; added request coalescing and jittered TTLs.'),
-    ('search-index', 'SEV-3', 'Stale search results up to 20 minutes behind',
-     'resolved', now() - interval '2 days', now() - interval '2 days' + interval '5 hours',
-     'Indexer consumer lag during a bulk catalogue import; lag cleared after scaling consumers.'),
-    ('notifications-worker', 'SEV-3', 'Email notifications delayed by 45 minutes',
-     'monitoring', now() - interval '26 hours', NULL,
-     'SMTP provider throttling; queue draining, delivery latency back under 5 minutes.')
+    ('ledger-settlement-engine', 'SEV-1', 'Batch settlement lag exceeding 15m',
+     'identified', TIMESTAMPTZ '2027-01-01T11:30:00Z', NULL,
+     'High lock contention on primary ledger DB partition causing delayed merchant payouts.'),
+    ('payment-gateway-api', 'SEV-2', 'Elevated 504 timeouts on UPI intent flow',
+     'resolved', TIMESTAMPTZ '2026-12-30T08:15:00Z', TIMESTAMPTZ '2026-12-30T09:42:00Z',
+     'Upstream bank switch latency spiked; mitigated by dynamic circuit-breaker routing.'),
+    ('fraud-scoring-worker', 'SEV-2', 'Redis feature-store cache eviction storm',
+     'monitoring', TIMESTAMPTZ '2027-01-01T06:00:00Z', NULL,
+     'Memory threshold breach triggered LRU evictions; fallback to read-replica active while monitoring.'),
+    ('kyc-verification-service', 'SEV-3', 'OCR document parser slow cold starts',
+     'resolved', TIMESTAMPTZ '2026-12-28T14:20:00Z', TIMESTAMPTZ '2026-12-28T16:05:00Z',
+     'Container image pull throttling delayed autoscaling during afternoon onboarding peak.'),
+    ('notification-dispatcher', 'SEV-3', 'Webhook retry queue backlog',
+     'resolved', TIMESTAMPTZ '2026-12-27T19:00:00Z', TIMESTAMPTZ '2026-12-27T20:30:00Z',
+     'Down-tier merchant endpoint outage caused worker thread saturation; isolated dead-letter queue.')
 ) AS v (service_name, severity, title, status, started_at, resolved_at, summary)
 JOIN services s ON s.name = v.service_name
 WHERE NOT EXISTS (SELECT 1 FROM incidents i WHERE i.title = v.title);
@@ -116,18 +119,16 @@ WHERE NOT EXISTS (SELECT 1 FROM incidents i WHERE i.title = v.title);
 INSERT INTO deployments (service_id, version, status, deployed_at, deployed_by, notes)
 SELECT s.id, v.version, v.status, v.deployed_at, v.deployed_by, v.notes
 FROM (VALUES
-    ('checkout-api', 'v2.4.1', 'success',     now() - interval '12 days', 'chris',
-     'Idempotency keys for payment retries.'),
-    ('checkout-api', 'v2.4.2', 'rolled_back', now() - interval '9 days',  'chris',
-     'Rolled back within 40 minutes: payment timeouts (SEV-1). See rollback-deployment-policy.md.'),
-    ('checkout-api', 'v2.4.3', 'success',     now() - interval '8 days',  'priyal',
-     'Re-release of v2.4.2 with fixed connection-pool limits and a canary stage.'),
-    ('auth-service', 'v1.9.0', 'success',     now() - interval '6 days',  'priyal',
-     'Refresh-token rotation and device session list.'),
-    ('search-index', 'v3.2.0', 'success',     now() - interval '4 days',  'chris',
-     'Synonym expansion for catalogue search.'),
-    ('billing-api',  'v1.4.0', 'success',     now() - interval '1 day',   'chris',
-     'GST invoice numbering fix.')
+    ('ledger-settlement-engine', 'v4.18.2', 'rolled_back', TIMESTAMPTZ '2027-01-01T11:10:00Z',
+     'arjun.mehta@novapay.io', 'Rolled back index migration patch after DB lock contention spiked.'),
+    ('payment-gateway-api', 'v7.4.0', 'success', TIMESTAMPTZ '2026-12-31T22:00:00Z',
+     'ci-release-bot', 'Added adaptive timeout headers for partner bank gateways.'),
+    ('fraud-scoring-worker', 'v2.11.5', 'in_progress', TIMESTAMPTZ '2027-01-01T14:15:00Z',
+     'priya.nair@novapay.io', 'Canary rollout (25% traffic) with increased Redis connection pool limits.'),
+    ('kyc-verification-service', 'v3.9.1', 'success', TIMESTAMPTZ '2026-12-29T10:30:00Z',
+     'rohan.kulkarni@novapay.io', 'Pre-warmed OCR worker pods to eliminate cold start latency.'),
+    ('notification-dispatcher', 'v1.22.0', 'failed', TIMESTAMPTZ '2027-01-01T13:45:00Z',
+     'devops-pipeline', 'Health check failed on staging-to-prod promotion due to missing Kafka topic ACL.')
 ) AS v (service_name, version, status, deployed_at, deployed_by, notes)
 JOIN services s ON s.name = v.service_name
 WHERE NOT EXISTS (

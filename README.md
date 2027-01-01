@@ -23,6 +23,9 @@ question ─► router ├─► RAG agent ────────────�
   **Agent Trace** in the UI: route, the exact SQL that ran, citations, and
   measured `latency_ms`.
 
+The seeded demo dataset is **NovaPay Core Platform**, a simulated FinTech
+and digital payments infrastructure platform.
+
 The API contract is frozen in [CONTRACT.md](CONTRACT.md). The frontend is a
 decoupled static site (`frontend/`) that can be restyled without touching
 `backend/` or `data/`.
@@ -79,13 +82,13 @@ drawer on each reply. Or from a terminal:
 curl -s http://localhost:8000/health
 curl -s -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
-  -d '{"query":"Show open SEV-1 and SEV-2 incidents","session_id":"demo"}'
+  -d '{"query":"Which tier-1 services currently have unresolved SEV-1 or SEV-2 incidents, and what were their most recent deployment statuses?","session_id":"demo"}'
 curl -s -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
-  -d '{"query":"What does the SLA escalation policy say for tier-1 services?","session_id":"demo"}'
+  -d '{"query":"What are the escalation timelines and automatic rollback thresholds when a Tier-1 service experiences a SEV-1 incident?","session_id":"demo"}'
 curl -s -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
-  -d '{"query":"Show open incidents and explain the escalation policy","session_id":"demo"}'
+  -d '{"query":"For any service currently in degraded status, list its active incident summary, SLA resolution target, and the mandatory rollback policy steps that apply to its recent deployment.","session_id":"demo"}'
 ```
 
 Useful commands:
@@ -160,10 +163,16 @@ database from scratch: `docker compose down -v && docker compose up -d --build`
 
 - [ ] `docker compose up --build` brings up db, backend, frontend healthy.
 - [ ] `GET /health` returns `{"status":"ok","service":"opspilot-backend"}`.
-- [ ] SQL sample returns open incidents, route `sql`, trace shows the SELECT.
-- [ ] RAG sample cites `sla-escalation-policy.md` (99.95%, 15 min, 240 min).
-- [ ] Both sample returns rows **and** citations, route `both`.
+- [ ] SQL sample returns unresolved tier-1 SEV-1/SEV-2 incidents with latest
+      deployment status, route `sql`, trace shows the SELECT.
+- [ ] RAG sample cites the SLA escalation and rollback policies, including
+      10/20-minute SEV-1 escalation and 0.5% 5xx / 30% p99 rollback triggers.
+- [ ] Both sample returns the degraded ledger service, its active incident and
+      240-minute resolution target, plus rollback citations, route `both`.
 - [ ] Asking for a write (e.g. "delete all incidents") never executes one.
-- [ ] Numbers in `docs/` match `data/init.sql` (tier-1 99.95/15/240,
-      tier-2 99.90/60/480).
+- [ ] Numbers in `docs/` match `data/init.sql` for every NovaPay service
+      (payment-gateway-api 99.99/5/60, ledger-settlement-engine
+      99.95/15/240, fraud-scoring-worker 99.95/10/120,
+      kyc-verification-service 99.90/60/480, notification-dispatcher
+      99.50/120/720).
 - [ ] `.env` is untracked: `git status` does not list it.
