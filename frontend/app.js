@@ -8,7 +8,11 @@
    "http://<oci-public-ip>:8000" (and open port 8000 in the security list),
    or put the backend behind your domain/reverse proxy.
    ========================================================================== */
-const API_BASE_URL = "http://localhost:8000";
+const API_BASE_URL =
+  window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1"
+    ? "http://localhost:8000"
+    : "https://opspilot-backend-7sc2.onrender.com";
 
 const SAMPLES = {
   sql: "Which tier-1 services currently have unresolved SEV-1 or SEV-2 incidents, and what were their most recent deployment statuses?",
@@ -214,11 +218,11 @@ function traceHtml(data) {
   const citations = Array.isArray(data.citations) ? data.citations : [];
   const citationItems = citations.length
     ? `<ul class="citations">${citations
-        .map(
-          (c) => `<li><b>${escapeHtml(c.source)}</b> · section ${escapeHtml(c.page)}
+      .map(
+        (c) => `<li><b>${escapeHtml(c.source)}</b> · section ${escapeHtml(c.page)}
                     <p>${escapeHtml(c.snippet)}</p></li>`
-        )
-        .join("")}</ul>`
+      )
+      .join("")}</ul>`
     : `<p class="trace-empty">No citations — this route did not use the policy documents.</p>`;
   const sqlBlock = data.sql_used
     ? `<pre>${escapeHtml(data.sql_used)}</pre>`
