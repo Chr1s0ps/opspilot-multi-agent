@@ -1,5 +1,22 @@
 # OpsPilot — Multi-Agent Operations Assistant
 
+<p align="center">
+  <img src="frontend/assets/logo-gradient.png" alt="OpsPilot logo" width="120" />
+</p>
+
+<p align="center">
+  <strong>Live demo:</strong> <a href="https://opspilot-blue.vercel.app/">opspilot-blue.vercel.app</a>
+  · <strong>Backend health:</strong> <a href="https://opspilot-backend-7sc2.onrender.com/health">Render /health</a>
+  · <strong>Built by Chris and Priyal</strong>
+</p>
+
+<p align="center">
+  FastAPI · LangGraph · PostgreSQL + pgvector · Gemini · Supabase · Render · Vercel · Docker
+</p>
+
+> Free-tier note: the Render backend may take up to about a minute to wake
+> after inactivity. Open the live demo once before recording or presenting.
+
 OpsPilot answers operations questions by routing each one to the right
 specialist agent, then showing its working:
 
@@ -64,7 +81,6 @@ Prerequisites: Docker with Compose v2.
 ```bash
 git clone https://github.com/Chr1s0ps/opspilot-multi-agent.git
 cd opspilot-multi-agent
-git checkout feat/opspilot-clean
 cp .env.example .env        # optional: paste Google AI Studio key as LLM_API_KEY here, only here
 docker compose up --build
 ```
@@ -100,53 +116,36 @@ docker compose down -v             # stop and wipe the DB (re-seeds on next up)
 python -m py_compile backend/app/*.py   # syntax check without Docker
 ```
 
-## Deploy on Oracle Cloud (OCI) Always Free
+## Live deployment
 
-1. **Create the instance.** OCI Console → Compute → Instances → Create.
-   Shape: **Ampere A1** (Always Free eligible, e.g. 2 OCPU / 12 GB), image
-   **Ubuntu 22.04/24.04**, add your SSH public key. Note the public IP.
-2. **Open the firewall ports.** In the instance's VCN security list (or NSG),
-   add ingress rules for TCP **3000** (frontend) and TCP **8000** (backend)
-   from your IP (or `0.0.0.0/0` only for a public demo). Do **not** open
-   5432. On the instance itself also allow the ports:
-   `sudo ufw allow 3000/tcp && sudo ufw allow 8000/tcp` (if ufw is enabled),
-   and on Oracle Linux images add the equivalent `firewall-cmd` rules.
-3. **Install Docker** on the instance:
+OpsPilot is deployed on free tiers while keeping the local Docker setup
+intact:
 
-   ```bash
-   sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
-   sudo usermod -aG docker $USER && newgrp docker
-   ```
+- **Frontend:** Vercel static deployment from `frontend/` —
+  <https://opspilot-blue.vercel.app/>
+- **Backend:** Render Python web service from `backend/`, running
+  `uvicorn app.main:app --host 0.0.0.0 --port $PORT` —
+  <https://opspilot-backend-7sc2.onrender.com/health>
+- **Database:** Supabase PostgreSQL with `pgvector`, seeded from
+  `data/init.sql`; policy documents in `docs/` are indexed into the
+  `documents` table at backend startup.
+- **LLM:** Google AI Studio Gemini through the OpenAI-compatible endpoint
+  (`gemini-2.5-flash`), configured only through private environment
+  variables.
+- **Frontend API routing:** localhost uses `http://localhost:8000` for Docker
+  development; the deployed Vercel site uses the Render backend.
+- **CORS:** Render allows the Vercel production origin and localhost.
 
-4. **Clone and configure:**
+Production changes flow through feature branches and pull requests reviewed
+by Priyal-631 before merging into `main`. Vercel and Render redeploy from
+`main` after merge.
 
-   ```bash
-   git clone https://github.com/Chr1s0ps/opspilot-multi-agent.git
-   cd opspilot-multi-agent
-   git checkout feat/opspilot-clean   # or main, after merge
-   cp .env.example .env
-   nano .env   # set a real POSTGRES_PASSWORD; add LLM_API_KEY if you have one
-   ```
+## Team
 
-   Before exposing the stack, also change the `opspilot_ro` password in
-   `data/init.sql` and `DATABASE_URL_RO` in `.env`/`docker-compose.yml`
-   together — the shipped values are local-development placeholders.
-5. **Point the frontend at the instance.** Edit `API_BASE_URL` at the top of
-   `frontend/app.js` to `http://<oci-public-ip>:8000`, and add
-   `http://<oci-public-ip>:3000` to `CORS_ORIGINS` in `.env`.
-6. **Launch:**
+Built by **Chris and Priyal**.
 
-   ```bash
-   docker compose up -d --build
-   docker compose ps
-   curl -s http://localhost:8000/health
-   ```
-
-7. Open `http://<oci-public-ip>:3000` and run the three sample questions.
-
-To update later: `git pull && docker compose up -d --build`. To re-seed the
-database from scratch: `docker compose down -v && docker compose up -d --build`
-(this deletes the seeded data volume).
+- Chris — [@Chr1s0ps](https://github.com/Chr1s0ps)
+- Priyal — [@Priyal-631](https://github.com/Priyal-631)
 
 ## Security notes
 
@@ -156,7 +155,7 @@ database from scratch: `docker compose down -v && docker compose up -d --build`
   `incidents`, `sla_targets`, `deployments`; no access to `documents`, no
   writes, no DDL), inside a read-only transaction with a 5-second statement
   timeout, and only after `validate_sql()` approves the statement.
-- Work happens on feature branches (e.g. `feat/opspilot-clean`); `main` is
+- Work happens on feature branches; `main` is
   updated by pull request, not direct pushes.
 
 ## Verification / demo checklist
