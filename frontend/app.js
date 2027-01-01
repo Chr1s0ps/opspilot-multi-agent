@@ -11,9 +11,9 @@
 const API_BASE_URL = "http://localhost:8000";
 
 const SAMPLES = {
-  sql: "Show open SEV-1 and SEV-2 incidents",
-  rag: "What does the SLA escalation policy say for tier-1 services?",
-  both: "Show open incidents and explain the escalation policy",
+  sql: "Which tier-1 services currently have unresolved SEV-1 or SEV-2 incidents, and what were their most recent deployment statuses?",
+  rag: "What are the escalation timelines and automatic rollback thresholds when a Tier-1 service experiences a SEV-1 incident?",
+  both: "For any service currently in degraded status, list its active incident summary, SLA resolution target, and the mandatory rollback policy steps that apply to its recent deployment.",
 };
 
 const sessionId =

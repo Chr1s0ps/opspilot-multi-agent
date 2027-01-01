@@ -1,33 +1,33 @@
-# Rollback and Deployment Policy
+# Deployment & Automated Rollback Policy
 
-## When to roll back
+## Canary rollout
 
-Roll back immediately, without waiting for root cause, when any of these
-hold within 60 minutes of a deployment:
+All tier-1 deployments require a canary rollout of 5% to 25% to 100%, with
+15-minute bake windows between stages. Do not advance a canary while error
+rate, latency, payment success rate, or settlement lag is degraded.
 
-- A SEV-1 is declared on the deployed service (for example, checkout-api
-  v2.4.2 caused payment timeouts above 30% and was rolled back).
-- The 5xx error rate rises above 2% for 10 consecutive minutes on a
-  tier-1 service (checkout-api, auth-service, billing-api).
-- p95 latency doubles against the pre-deploy baseline for 15 minutes.
+## Automatic rollback thresholds
 
-## How to roll back
+Automatic rollback triggers when any of these thresholds is breached:
 
-1. The incident commander approves the rollback; for a SEV-1, the on-call
-   engineer may roll back first and inform the commander immediately after.
-2. Redeploy the previous known-good version (for checkout-api after v2.4.2,
-   that was v2.4.1) and mark the bad deployment `rolled_back` in the
-   deployments table with the reason in its notes.
-3. Watch error rate and latency for 30 minutes before declaring mitigation.
-4. The fixed version ships as a new version number with a canary stage
-   (as v2.4.3 did), never as a re-push of the rolled-back version.
+- HTTP 5xx rate exceeds 0.5%.
+- p99 latency degrades by more than 30% against the pre-deploy baseline.
+- A SEV-1 incident is declared on the deployed tier-1 service.
+- Payment, ledger, fraud-scoring, or settlement correctness is at risk.
 
-## Deployment rules
+## Mandatory rollback steps
 
-- Tier-1 services deploy with a canary stage and automatic rollback on the
-  error-rate trigger above. Tier-2 services (search-index,
-  notifications-worker) may deploy directly but keep the same rollback path.
-- No feature deployments to a service whose error budget is frozen under
-  the SLA and escalation policy.
-- Every deployment records version, status, deployer, and notes so the
-  deployments table stays the auditable history, including rollbacks.
+1. Stop the rollout and roll back to the previous known-good version.
+2. Mark the deployment `rolled_back` and record the reason in its notes.
+3. Watch error rate, p99 latency, payment success, and settlement lag for at
+   least 30 minutes after rollback.
+4. Post status updates every 30 minutes until the incident is resolved.
+5. Ship the fix as a new version through the same canary stages; never
+   re-push the rolled-back version.
+
+## Database migrations
+
+Database schema migrations must be backward-compatible and decoupled from
+application code releases. A migration that creates lock contention, blocks
+settlement, or cannot be safely reversed must be stopped and rolled back
+under Incident Commander approval.
