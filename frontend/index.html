@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsPilot — Multi-Agent Operations Assistant</title>
+  <meta name="description" content="OpsPilot routes operations questions to a read-only SQL agent, a pgvector RAG agent, or both — with a full agent trace on every answer." />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/favicon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full bleed hero: the blue field runs edge to edge, the white sheet floats in it -->
+  <div class="hero-field">
+    <div class="sheet">
+      <header class="nav">
+        <a class="logo" href="#top" data-scroll-section="home" aria-label="OpsPilot home">
+          <img class="logo-mark" src="assets/logo-black.png" alt="" aria-hidden="true" />
+          Ops<span>Pilot</span>
+        </a>
+        <!-- Tab pill Glide: one pill slides behind the active tab; the selected section magnifies while the others peek -->
+        <nav class="tabs" id="navTabs" aria-label="Sections">
+          <span class="tab-pill" id="tabPill" aria-hidden="true"></span>
+          <a class="tab is-active" href="#top" data-section-target="home" aria-current="true">Home</a>
+          <a class="tab" href="#philosophy" data-section-target="agents">Agents</a>
+          <a class="tab" href="#growth" data-section-target="results">Results</a>
+          <a class="tab" href="#console" data-section-target="console">Console</a>
+        </nav>
+        <div class="nav-actions">
+          <span class="live-pill" id="healthPill" title="Backend health"><i></i>checking</span>
+          <a class="btn btn-dark" href="#console" data-scroll-section="console">Get Started</a>
+        </div>
+      </header>
+
+      <main id="top">
+        <section class="hero" data-section="home">
+          <h1>Run operations with<br />Elite <span class="grad-text">Multi-Agent</span> Expertise</h1>
+          <p class="hero-sub">
+            We help teams answer incident, SLA, and deployment questions in seconds.
+            A router sends each question to a read-only SQL agent, a document RAG
+            agent, or both — and shows its working.
+          </p>
+
+          <div class="orbit" aria-hidden="true">
+            <a class="hero-cta" href="#console" data-scroll-section="console">Get Started Free
+              <span class="cta-arrow"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></span>
+            </a>
+            <div class="orbit-stat">
+              <strong><span data-roll="3">0</span> agents</strong>
+              <small>Router · SQL · RAG, one trace</small>
+            </div>
+            <svg class="orbit-arc" viewBox="0 0 900 320" preserveAspectRatio="none">
+              <path d="M40 310 A 460 460 0 0 1 860 310" fill="none" />
+            </svg>
+            <img class="hero-logo" src="assets/logo-gradient.png" alt="OpsPilot logo" />
+            <span class="chip chip-sql">SQL</span>
+            <span class="chip chip-rag">RAG</span>
+            <span class="chip chip-graph">LangGraph</span>
+            <span class="chip chip-pg">pgvector</span>
+            <span class="chip chip-docker">Docker</span>
+            <span class="scroll-cue">↓</span>
+          </div>
+        </section>
+
+        <section class="trusted" data-section="home" aria-label="Built with">
+          <p>Built with<br />production tools</p>
+          <ul>
+            <li>FastAPI</li><li>LangGraph</li><li>PostgreSQL</li>
+            <li>pgvector</li><li>Docker</li><li>Oracle Cloud</li>
+          </ul>
+        </section>
+
+        <section class="philosophy" id="philosophy" data-section="agents">
+          <div class="philosophy-copy">
+            <h2>Our <span class="blue">Core Agent</span><br />Philosophy</h2>
+            <p>We focus on blending live data with written policy, so answers are
+               grounded in rows and documents — never invented.</p>
+            <p class="quote">— They create lasting trust and inspire action.</p>
+            <ul class="agent-list">
+              <li><b>Router</b> classifies every question: sql, rag, or both.</li>
+              <li><b>SQL agent</b> is SELECT-only, runs as a read-only role, retries at most twice.</li>
+              <li><b>RAG agent</b> cites the runbook, SLA, and rollback policies by section.</li>
+            </ul>
+          </div>
+          <!-- Depth of Field: blurred glow panel behind, sharp metric cards in front -->
+          <div class="metric-stage" aria-hidden="true">
+            <div class="metric-glow"></div>
+            <div class="metric-card card-a"><span class="dot-ring"></span><b><span data-roll="100">0</span>%</b><small>SELECT-only queries</small></div>
+            <div class="metric-card card-b">
+              <small>Questions routed</small>
+              <b><span data-roll="3">0</span> routes</b>
+              <div class="bars"><i style="--h:34%"></i><i style="--h:52%"></i><i style="--h:44%"></i><i style="--h:72%"></i><i style="--h:92%"></i></div>
+            </div>
+            <div class="metric-card card-c">
+              <small>Answer latency</small>
+              <svg viewBox="0 0 160 48"><polyline points="0,38 24,30 48,34 72,22 96,26 120,14 144,18 160,8"/></svg>
+              <small>measured per reply, shown in the trace</small>
+            </div>
+            <div class="metric-card card-d"><span class="score">9.8</span><span class="skeleton-lines"><i></i><i></i></span><b>+<span data-roll="72">0</span>%</b></div>
+          </div>
+        </section>
+
+        <section class="growth" id="growth" data-section="results">
+          <p class="eyebrow">⌁ Statistic</p>
+          <h2>See Your<br /><span class="blue">Operations Clarity</span></h2>
+          <div class="stat-pills">
+            <div class="stat-pill pattern" aria-hidden="true">✕ ✕ ✕</div>
+            <div class="stat-pill"><strong>↑<span data-roll="98">0</span>%</strong><small>answers grounded in rows or citations</small></div>
+            <div class="stat-pill pattern" aria-hidden="true">✕ ✕ ✕</div>
+            <div class="stat-pill"><strong><span data-roll="0">0</span> keys</strong><small>needed to run the local demo</small></div>
+            <div class="stat-pill pattern plus" aria-hidden="true">+</div>
+            <div class="stat-pill stat-blue"><strong>↑<span data-roll="50">0</span>%</strong><small>faster incident answers, trace included</small></div>
+          </div>
+        </section>
+
+        <section class="console" id="console" data-section="console">
+          <p class="eyebrow">⌁ Live console</p>
+          <h2>Ask <span class="blue">OpsPilot</span></h2>
+          <p class="console-sub">Try a sample, or type your own. Every reply carries an
+             Agent Trace drawer with its route, SQL, citations, and latency.</p>
+
+          <div class="samples" role="group" aria-label="Sample questions">
+            <button type="button" class="sample" data-route="sql">
+              <span class="route-badge route-sql">sql</span>
+              Show open SEV-1 and SEV-2 incidents
+            </button>
+            <button type="button" class="sample" data-route="rag">
+              <span class="route-badge route-rag">rag</span>
+              What does the SLA escalation policy say for tier-1 services?
+            </button>
+            <button type="button" class="sample" data-route="both">
+              <span class="route-badge route-both">both</span>
+              Show open incidents and explain the escalation policy
+            </button>
+          </div>
+
+          <div class="chat" id="chat" aria-live="polite">
+            <article class="msg msg-assistant">
+              <div class="msg-head"><span class="avatar">OP</span><b>OpsPilot</b><span class="route-badge route-both">ready</span></div>
+              <p>Ask about services, incidents, SLA targets, deployments, or the
+                 runbook and rollback policies. I will show exactly which agent
+                 answered and what it used.</p>
+            </article>
+          </div>
+
+          <!-- search expand: the composer grows on focus -->
+          <form class="composer" id="composer">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <label class="sr-only" for="queryInput">Ask OpsPilot</label>
+            <input id="queryInput" type="text" autocomplete="off" maxlength="2000"
+                   placeholder="Ask about incidents, SLAs, deployments, policies…" />
+            <button class="btn btn-dark" id="sendBtn" type="submit">Ask
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+            </button>
+          </form>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>OpsPilot — a multi-agent portfolio project by Chris and Priyal.</span>
+        <span>FastAPI · LangGraph · pgvector · Docker · OCI Always Free</span>
+      </footer>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
