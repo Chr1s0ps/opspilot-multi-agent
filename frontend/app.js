@@ -4,13 +4,12 @@
    OpsPilot frontend — decoupled static UI. Restyle freely; the only backend
    coupling is the contract in CONTRACT.md (GET /health, POST /chat).
 
-   On Oracle Cloud, change API_BASE_URL to your instance address, e.g.
-   "http://<oci-public-ip>:8000" (and open port 8000 in the security list),
-   or put the backend behind your domain/reverse proxy.
+   Local Docker uses http://localhost:8000. The deployed Vercel frontend
+   uses the Render backend below.
    ========================================================================== */
 const API_BASE_URL =
   window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1"
+  window.location.hostname === "127.0.0.1"
     ? "http://localhost:8000"
     : "https://opspilot-backend-7sc2.onrender.com";
 
@@ -157,18 +156,36 @@ requestAnimationFrame(() =>
 
 /* ---------- Health ------------------------------------------------------- */
 async function checkHealth() {
+  const deadline = Date.now() + 90000;
+  const wakingTimer = setTimeout(() => {
+    healthPill.className = "live-pill";
+    healthPill.innerHTML = "<i></i>waking…";
+  }, 4000);
   try {
-    const res = await fetch(`${API_BASE_URL}/health`);
-    const data = await res.json();
-    if (res.ok && data.status === "ok") {
-      healthPill.className = "live-pill is-live";
-      healthPill.innerHTML = "<i></i>live";
-      return;
+    while (Date.now() < deadline) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch(`${API_BASE_URL}/health`, {
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (res.ok && data.status === "ok") {
+          healthPill.className = "live-pill is-live";
+          healthPill.innerHTML = "<i></i>live";
+          return;
+        }
+      } catch {
+        /* Backend may still be waking; retry until the deadline. */
+      } finally {
+        clearTimeout(timeout);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 3000));
     }
-    throw new Error("unexpected health payload");
-  } catch {
     healthPill.className = "live-pill is-offline";
     healthPill.innerHTML = "<i></i>offline";
+  } finally {
+    clearTimeout(wakingTimer);
   }
 }
 checkHealth();
@@ -218,11 +235,11 @@ function traceHtml(data) {
   const citations = Array.isArray(data.citations) ? data.citations : [];
   const citationItems = citations.length
     ? `<ul class="citations">${citations
-      .map(
-        (c) => `<li><b>${escapeHtml(c.source)}</b> · section ${escapeHtml(c.page)}
+        .map(
+          (c) => `<li><b>${escapeHtml(c.source)}</b> · section ${escapeHtml(c.page)}
                     <p>${escapeHtml(c.snippet)}</p></li>`
-      )
-      .join("")}</ul>`
+        )
+        .join("")}</ul>`
     : `<p class="trace-empty">No citations — this route did not use the policy documents.</p>`;
   const sqlBlock = data.sql_used
     ? `<pre>${escapeHtml(data.sql_used)}</pre>`
@@ -275,8 +292,8 @@ function fillError(el, error) {
       <span class="route-badge route-rag">offline</span></div>
     <p>I could not reach the backend at ${escapeHtml(API_BASE_URL)} (${escapeHtml(error.message)}).
 Start the stack with <b>docker compose up --build</b>, check
-<b>${escapeHtml(API_BASE_URL)}/health</b>, then ask again. On Oracle Cloud, update
-API_BASE_URL at the top of app.js to the instance address.</p>`;
+<b>${escapeHtml(API_BASE_URL)}/health</b>, then ask again. The free Render
+backend may need up to a minute to wake after inactivity.</p>`;
   recedeOlderMessages();
 }
 
